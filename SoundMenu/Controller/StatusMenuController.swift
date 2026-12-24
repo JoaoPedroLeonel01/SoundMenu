@@ -12,14 +12,18 @@ final class StatusMenuController: NSObject {
     private static let privacySettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture")!
 
     private let model: AppVolumeModel
-    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
 
     init(model: AppVolumeModel) {
         self.model = model
         super.init()
 
-        statusItem.button?.image = NSImage(systemSymbolName: "speaker.wave.2.fill", accessibilityDescription: "SoundMenu")
+        // Ícone próprio (template) para não ser confundido com o ícone de Som do sistema.
+        let icon = NSImage(resource: .menuBarIcon)
+        icon.isTemplate = true
+        icon.accessibilityDescription = "SoundMenu"
+        statusItem.button?.image = icon
         menu.delegate = self
         statusItem.menu = menu
 
