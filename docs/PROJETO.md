@@ -23,7 +23,10 @@ A captura exige a permissão "Gravação de Áudio do Sistema". O código não g
 |---|---|
 | `Controller/AppDelegate` | Inicia o app e pede a permissão |
 | `Controller/StatusMenuController` | Ícone, menu e ações |
-| `View/AppVolumeRowView` | Linha de um app: ícone, nome, slider, mudo |
+| `View/AppVolumeRowView` | Linha de um app (grande ou compacta), com os estados normal, mudo, sem permissão e falha |
+| `View/VolumeSliderCell` | Barra do slider na cor da marca |
+| `View/PermissionNoticeView` | Aviso de permissão negada |
+| `View/EmptyAppsView` | Mensagem de nenhum app aberto |
 | `Model/AppVolumeModel` | Estado central: apps, volumes, saída e taps |
 | `Model/ProcessTap` | Captura e reprodução com ganho |
 | `Model/AudioProcess` | Processos conhecidos pelo Core Audio |
@@ -56,8 +59,7 @@ Não sabemos em quais apps ou saídas acontece. Quando ocorrer, anote o app, a s
 | `inputPeak` acima de 0, mas sem som | Canal errado: `render` lê a partir do canal 0, que pode ser o microfone em saídas como headsets USB |
 
 ### Outros, vistos no código e não reproduzidos
-- Se a permissão for concedida depois, nos Ajustes, os taps existentes não são recriados.
-- Erros ao criar um tap só aparecem no log.
+- Permissão liberada nos Ajustes: o app agora confere a cada 3 s e recria os taps, mas falta testar negando e liberando de verdade.
 - Com duas instâncias do mesmo app, só a primeira é controlada.
 
 ## Mac App Store
@@ -93,23 +95,23 @@ Não testado: conferir de ouvido o volume resultante, trocar para outro disposit
 
 ## Design (Figma)
 
-Aguardando o link do arquivo. O que precisa de desenho:
+Pranchas na página "SoundMenu" do arquivo do Figma. Situação:
 
-- [ ] **Menu principal:** linha de app nos estados normal, tocando, mudo e erro; claro e escuro
+- [x] **Menu principal:** linha de app nos estados normal, tocando, mudo e erro; claro e escuro
 - [ ] **Saída de áudio:** item e lista de dispositivos
-- [ ] **Estados especiais:** nenhum app aberto, permissão negada, falha de captura
+- [x] **Estados especiais:** nenhum app aberto, permissão negada, falha de captura
 - [ ] **Primeira abertura:** explicar a permissão antes do pedido do sistema
 - [ ] **Ajustes:** abrir no login, sobre, privacidade (se entrarem no escopo)
 - [ ] **App Store:** capturas de tela
-- [ ] **Ícones:** revisar os atuais
+- [x] **Ícones:** Onda S dupla, já aplicada no Xcode
 
 ## Próximos passos
 
 1. ~~Provar a viabilidade do sandbox.~~ Feito.
 2. **Substituir as APIs privadas.** Adiado por decisão de 24/12/2026: ficam no código até haver uma solução pública, mas precisam sair antes do envio à loja.
 3. **Resolver o app mudo** e remover o diagnóstico temporário.
-4. **Tratar permissão e erros na interface.**
-5. **Aplicar o design do Figma.**
+4. ~~Tratar permissão e erros na interface.~~ Programado; falta testar com permissão negada.
+5. ~~Aplicar o design do Figma ao menu.~~ Programado; falta conferir no uso real.
 6. **Testes, README e envio à loja.**
 
 **Ideias para depois:** abrir no login, atalhos de teclado, volume acima de 100%, saída diferente por app, tradução para inglês.

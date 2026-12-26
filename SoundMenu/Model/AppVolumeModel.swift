@@ -39,12 +39,23 @@ final class AppVolumeModel {
     private var settings: [String: VolumeSetting] = [:]
     private var taps: [String: ProcessTap] = [:]
 
+    /// Apps cujo tap não pôde ser criado: tocam no volume original até uma nova tentativa dar certo.
+    private var failedBundleIDs = Set<String>()
+
+    /// Sem a permissão nenhum tap é criado: ele silenciaria o app e só capturaria silêncio.
+    private(set) var isPermissionDenied = AudioPermission.status == .denied
+    private var permissionTimer: Timer?
+
+
     init() {
         loadSettings()
         outputDeviceUID = OutputDevice.current?.uid ?? ""
 
         AudioObjectID.system.addListener(kAudioHardwarePropertyProcessObjectList) { [weak self] in
-            self?.reconcileTaps()
+            guard let self else { return }
+            let failedBefore = failedBundleIDs
+            reconcileTaps()
+            if failedBundleIDs != failedBefore { onChange?() }
         }
         AudioObjectID.system.addListener(kAudioHardwarePropertyDefaultOutputDevice) { [weak self] in
             guard let self else { return }
@@ -53,6 +64,7 @@ final class AppVolumeModel {
             onChange?()
         }
         reconcileTaps()
+        updatePermissionTimer()
     }
 
     // MARK: - Apps
@@ -91,11 +103,46 @@ final class AppVolumeModel {
         reconcileTaps()
     }
 
-    /// Recria todos os taps; usado quando a permissão de áudio acabou de ser concedida.
+    func hasFailed(_ bundleID: String) -> Bool {
+        failedBundleIDs.contains(bundleID)
+    }
+
+    /// Tenta de novo controlar os apps que falharam (o reconcile recria todo tap que falta).
+    func retryFailedTaps() {
+        reconcileTaps()
+    }
+
+    /// Recria todos os taps; usado quando a permissão de áudio foi respondida ou mudou.
     func restartTaps() {
         taps.values.forEach { $0.invalidate() }
         taps.removeAll()
         reconcileTaps()
+    }
+
+    // MARK: - Permissão
+
+    /// Relê a permissão. Se mudou (ex.: liberada nos Ajustes), recria os taps e avisa o controller.
+    func refreshPermission() {
+        let isDenied = AudioPermission.status == .denied
+        guard isDenied != isPermissionDenied else { return }
+
+        isPermissionDenied = isDenied
+        restartTaps()
+        updatePermissionTimer()
+        onChange?()
+    }
+
+    /// O macOS não avisa quando a permissão muda, então conferimos de tempos em tempos só enquanto ela falta.
+    private func updatePermissionTimer() {
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+        guard isPermissionDenied else { return }
+
+        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshPermission() }
+        }
+        RunLoop.main.add(timer, forMode: .common) // .common: também roda com o menu aberto.
+        permissionTimer = timer
     }
 
     private func update(_ bundleID: String, _ change: (inout VolumeSetting) -> Void) {
@@ -144,7 +191,8 @@ final class AppVolumeModel {
             let setting = setting(for: bundleID)
             let objectIDs = (processes[app.processIdentifier] ?? []).map(\.objectID).sorted()
 
-            guard !setting.isDefault, !objectIDs.isEmpty, !outputDeviceUID.isEmpty else {
+            guard !isPermissionDenied, !setting.isDefault, !objectIDs.isEmpty, !outputDeviceUID.isEmpty else {
+                failedBundleIDs.remove(bundleID)
                 taps.removeValue(forKey: bundleID)?.invalidate()
                 continue
             }
@@ -157,7 +205,9 @@ final class AppVolumeModel {
             taps.removeValue(forKey: bundleID)?.invalidate()
             do {
                 taps[bundleID] = try ProcessTap(processObjectIDs: objectIDs, outputDeviceUID: outputDeviceUID, gain: setting.gain)
+                failedBundleIDs.remove(bundleID)
             } catch {
+                failedBundleIDs.insert(bundleID)
                 NSLog("SoundMenu: não foi possível controlar \(bundleID): \(error)")
             }
         }
@@ -165,6 +215,7 @@ final class AppVolumeModel {
         for bundleID in taps.keys where !runningBundleIDs.contains(bundleID) {
             taps.removeValue(forKey: bundleID)?.invalidate()
         }
+        failedBundleIDs.formIntersection(runningBundleIDs)
     }
 
     /// Agrupa os processos de áudio pelo app dono (pid do app principal).

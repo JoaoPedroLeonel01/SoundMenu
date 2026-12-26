@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if AudioPermission.status == .unknown {
             AudioPermission.request { granted in
                 if granted { model.restartTaps() }
+                model.refreshPermission()
             }
         }
     }

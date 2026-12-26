@@ -33,28 +33,30 @@ final class StatusMenuController: NSObject {
     private func rebuildMenu() {
         menu.removeAllItems()
 
-        if AudioPermission.status == .denied {
-            let permission = NSMenuItem(title: "Permitir acesso ao áudio do sistema…", action: #selector(openPrivacySettings), keyEquivalent: "")
-            permission.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
-            permission.target = self
-            menu.addItem(permission)
-            menu.addItem(.separator())
+        addOutputDeviceItem()
+        menu.addItem(.separator())
+
+        if model.isPermissionDenied {
+            let notice = PermissionNoticeView()
+            notice.onOpenSettings = { [weak self] in self?.openPrivacySettings() }
+            addItem(with: notice)
         }
 
-        addOutputDeviceItems()
-        menu.addItem(.separator())
-        addAppItems()
+        let apps = model.runningApps()
+        addAppItems(apps)
         menu.addItem(.separator())
 
-        let reset = NSMenuItem(title: "Restaurar todos para 100%", action: #selector(resetAll), keyEquivalent: "")
+        // Sem ação o item aparece desativado.
+        let canReset = !apps.isEmpty && !model.isPermissionDenied
+        let reset = NSMenuItem(title: "Restaurar todos para 100%", action: canReset ? #selector(resetAll) : nil, keyEquivalent: "")
         reset.target = self
         menu.addItem(reset)
 
         menu.addItem(NSMenuItem(title: "Sair do SoundMenu", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
-    /// Um único item "Saída: <atual>" com submenu de escolha única, para não ocupar espaço no menu.
-    private func addOutputDeviceItems() {
+    /// Um único item com a saída atual e submenu de escolha única, para não ocupar espaço no menu.
+    private func addOutputDeviceItem() {
         let devices = model.outputDevices()
         let current = devices.first(where: model.isCurrentOutput)
         let submenu = NSMenu()
@@ -67,33 +69,57 @@ final class StatusMenuController: NSObject {
             submenu.addItem(item)
         }
 
-        let outputItem = NSMenuItem(title: "Saída: \(current?.name ?? "Nenhuma")", action: nil, keyEquivalent: "")
+        let name = current?.name ?? "Nenhuma"
+        let title = NSMutableAttributedString(string: "Saída\n", attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ])
+        title.append(NSAttributedString(string: name, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium),
+            .foregroundColor: NSColor.labelColor,
+        ]))
+
+        let outputItem = NSMenuItem(title: "Saída: \(name)", action: nil, keyEquivalent: "")
+        outputItem.attributedTitle = title
         outputItem.image = NSImage(systemSymbolName: "hifispeaker.fill", accessibilityDescription: nil)
         outputItem.submenu = submenu
         menu.addItem(outputItem)
     }
 
-    private func addAppItems() {
-        menu.addItem(.sectionHeader(title: "Apps"))
-
-        let apps = model.runningApps()
-        if apps.isEmpty {
-            let empty = NSMenuItem(title: "Nenhum app aberto", action: nil, keyEquivalent: "")
-            empty.isEnabled = false
-            menu.addItem(empty)
+    /// Quem está tocando ganha a linha grande; o resto fica em linhas compactas.
+    private func addAppItems(_ apps: [AudioApp]) {
+        guard !apps.isEmpty else {
+            addItem(with: EmptyAppsView())
+            return
         }
+        guard !model.isPermissionDenied else {
+            addSection("Apps", apps: apps, style: .compact)
+            return
+        }
+
+        let playing = apps.filter(\.isPlaying)
+        let others = apps.filter { !$0.isPlaying }
+        addSection("Tocando agora", apps: playing, style: .large)
+        if !playing.isEmpty, !others.isEmpty { menu.addItem(.separator()) }
+        addSection(playing.isEmpty ? "Apps" : "Outros apps", apps: others, style: .compact)
+    }
+
+    private func addSection(_ title: String, apps: [AudioApp], style: AppVolumeRowView.Style) {
+        guard !apps.isEmpty else { return }
+        menu.addItem(.sectionHeader(title: title))
 
         for app in apps {
-            let setting = model.setting(for: app.bundleID)
-            let row = AppVolumeRowView(bundleID: app.bundleID)
-            row.configure(name: app.name, icon: app.icon, isPlaying: app.isPlaying)
-            row.update(volume: setting.volume, isMuted: setting.isMuted)
+            let row = AppVolumeRowView(bundleID: app.bundleID, name: app.name, icon: app.icon, style: style)
             row.delegate = self
-
-            let item = NSMenuItem()
-            item.view = row
-            menu.addItem(item)
+            refresh(row)
+            addItem(with: row)
         }
+    }
+
+    private func addItem(with view: NSView) {
+        let item = NSMenuItem()
+        item.view = view
+        menu.addItem(item)
     }
 
     // MARK: - Ações
@@ -108,7 +134,8 @@ final class StatusMenuController: NSObject {
         model.resetAll()
     }
 
-    @objc private func openPrivacySettings() {
+    private func openPrivacySettings() {
+        menu.cancelTracking()
         NSWorkspace.shared.open(Self.privacySettingsURL)
     }
 }
@@ -117,6 +144,7 @@ final class StatusMenuController: NSObject {
 
 extension StatusMenuController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
+        model.refreshPermission()
         rebuildMenu()
     }
 }
@@ -134,8 +162,17 @@ extension StatusMenuController: AppVolumeRowViewDelegate {
         refresh(rowView)
     }
 
+    func rowViewDidRequestRetry(_ rowView: AppVolumeRowView) {
+        model.retryFailedTaps()
+        // A nova tentativa vale para todos os apps, então atualiza todas as linhas.
+        menu.items.compactMap { $0.view as? AppVolumeRowView }.forEach(refresh)
+    }
+
     private func refresh(_ rowView: AppVolumeRowView) {
         let setting = model.setting(for: rowView.bundleID)
-        rowView.update(volume: setting.volume, isMuted: setting.isMuted)
+        let control: AppVolumeRowView.Control = model.isPermissionDenied ? .disabled
+            : model.hasFailed(rowView.bundleID) ? .failed
+            : .available
+        rowView.update(volume: setting.volume, isMuted: setting.isMuted, control: control)
     }
 }
