@@ -26,6 +26,7 @@ A captura exige a permissão "Gravação de Áudio do Sistema". O código não g
 | `View/AppVolumeRowView` | Linha de um app (grande ou compacta), com os estados normal, mudo, sem permissão e falha |
 | `View/VolumeSliderCell` | Barra do slider na cor da marca |
 | `View/PermissionNoticeView` | Aviso de permissão negada |
+| `Controller/WelcomeWindowController`, `View/WelcomeView` | Janela da primeira abertura |
 | `View/EmptyAppsView` | Mensagem de nenhum app aberto |
 | `Model/AppVolumeModel` | Estado central: apps, volumes, saída e taps |
 | `Model/ProcessTap` | Captura e reprodução com ganho |
@@ -59,7 +60,6 @@ Não sabemos em quais apps ou saídas acontece. Quando ocorrer, anote o app, a s
 | `inputPeak` acima de 0, mas sem som | Canal errado: `render` lê a partir do canal 0, que pode ser o microfone em saídas como headsets USB |
 
 ### Outros, vistos no código e não reproduzidos
-- Permissão liberada nos Ajustes: o app agora confere a cada 3 s e recria os taps, mas falta testar negando e liberando de verdade.
 - Com duas instâncias do mesmo app, só a primeira é controlada.
 
 ## Mac App Store
@@ -85,12 +85,12 @@ Não testado: conferir de ouvido o volume resultante, trocar para outro disposit
 
 ### Preparação para o envio
 - [ ] Conta paga no Apple Developer Program
-- [ ] Bundle ID definitivo; o atual é `br.com.estudoSwiftUI.SoundMenu` e não pode ser trocado depois da publicação
+- [x] Bundle ID definitivo: `br.com.SoundMenu` (falta registrar na conta Apple; não pode mudar depois da publicação)
 - [ ] Confirmar que o nome "SoundMenu" está disponível
-- [ ] Categoria do app e copyright, hoje ausentes
-- [ ] Política de privacidade e respostas de privacidade no App Store Connect
-- [ ] Descrição, capturas de tela e página de suporte
-- [ ] Nota ao revisor explicando por que o app captura áudio
+- [x] Categoria (Utilitários), copyright e declaração de criptografia
+- [ ] Política de privacidade: escrita em `docs/loja/`; falta publicar na `main` e preencher o App Store Connect
+- [x] Descrição, capturas de tela e página de suporte, em `docs/loja/`
+- [x] Nota ao revisor, em `docs/loja/ficha-da-loja.md`
 - [ ] Avaliar reduzir o macOS mínimo de 27.0 para 15, para alcançar mais gente (requer teste)
 
 ## Design (Figma)
@@ -100,9 +100,9 @@ Pranchas na página "SoundMenu" do arquivo do Figma. Situação:
 - [x] **Menu principal:** linha de app nos estados normal, tocando, mudo e erro; claro e escuro
 - [ ] **Saída de áudio:** item e lista de dispositivos
 - [x] **Estados especiais:** nenhum app aberto, permissão negada, falha de captura
-- [ ] **Primeira abertura:** explicar a permissão antes do pedido do sistema
+- [x] **Primeira abertura:** explicar a permissão antes do pedido do sistema
 - [ ] **Ajustes:** abrir no login, sobre, privacidade (se entrarem no escopo)
-- [ ] **App Store:** capturas de tela
+- [x] **App Store:** capturas em `docs/loja/capturas/` (2880x1800)
 - [x] **Ícones:** Onda S dupla, já aplicada no Xcode
 
 ## Próximos passos
@@ -110,8 +110,8 @@ Pranchas na página "SoundMenu" do arquivo do Figma. Situação:
 1. ~~Provar a viabilidade do sandbox.~~ Feito.
 2. **Substituir as APIs privadas.** Adiado por decisão de 24/12/2026: ficam no código até haver uma solução pública, mas precisam sair antes do envio à loja.
 3. **Resolver o app mudo** e remover o diagnóstico temporário.
-4. ~~Tratar permissão e erros na interface.~~ Programado; falta testar com permissão negada.
-5. ~~Aplicar o design do Figma ao menu.~~ Programado; falta conferir no uso real.
+4. ~~Tratar permissão e erros na interface.~~ Feito e testado em uso real.
+5. ~~Aplicar o design do Figma ao menu.~~ Feito e testado em uso real.
 6. **Testes, README e envio à loja.**
 
 **Ideias para depois:** abrir no login, atalhos de teclado, volume acima de 100%, saída diferente por app, tradução para inglês.
