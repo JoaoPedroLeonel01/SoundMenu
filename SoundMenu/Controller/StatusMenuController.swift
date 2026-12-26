@@ -30,6 +30,10 @@ final class StatusMenuController: NSObject {
         model.onChange = { [weak self] in self?.rebuildMenu() }
     }
 
+    func openMenu() {
+        statusItem.button?.performClick(nil)
+    }
+
     private func rebuildMenu() {
         menu.removeAllItems()
 

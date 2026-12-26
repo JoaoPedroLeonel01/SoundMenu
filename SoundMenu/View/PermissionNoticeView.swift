@@ -61,18 +61,3 @@ final class PermissionNoticeView: NSView {
         onOpenSettings?()
     }
 }
-
-/// Botão preenchido com a cor da marca. O `bezelColor` padrão perde a cor em janelas inativas, como a do menu.
-private final class FilledButton: NSButton {
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.brandButton.withSystemEffect(isHighlighted ? .pressed : .none).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
-
-        let text = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
-            .foregroundColor: NSColor.white,
-        ])
-        let size = text.size()
-        text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
-    }
-}
