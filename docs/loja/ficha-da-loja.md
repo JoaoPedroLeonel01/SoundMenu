@@ -4,10 +4,10 @@
 SoundMenu
 
 ## Subtítulo
-Volume separado para cada app
+Volume de cada app no Mac
 
 ## Texto promocional
-Baixe a música sem baixar a chamada. O SoundMenu dá a cada app o seu próprio volume, direto na barra de menus.
+Baixe a música sem baixar a chamada. O SoundMenu dá a cada app do seu Mac o seu próprio volume, direto na barra de menus.
 
 ## Palavras-chave
 mixer,áudio,som,mudo,silenciar,barra de menus,saída,fone,música,chamada,controle
@@ -29,6 +29,12 @@ Os volumes ficam salvos: ao reabrir um app, ele volta do jeito que você deixou.
 SEU ÁUDIO NÃO SAI DO MAC
 O macOS pede a permissão de gravação de áudio do sistema porque o SoundMenu precisa receber o som de um app para mudar o volume dele. O ajuste é feito na hora. Nada é gravado nem enviado, e o app não se conecta à internet.
 
+SÓ PARA MAC
+O SoundMenu funciona apenas no Mac, com macOS 27 ou posterior. Não há versão para iPhone ou iPad.
+
+## Preço
+US$ 0,99, compra única.
+
 ## Categoria
 Utilitários
 
@@ -36,7 +42,7 @@ Utilitários
 "Dados não coletados".
 
 ## Endereços
-Funcionam depois que estes arquivos estiverem na branch `main`:
+O App Store Connect usa por enquanto os links da branch `teste/app-sandbox`. Não apague essa branch antes de trocá-los por estes, que funcionam depois do merge na `main`:
 - Política de privacidade: https://github.com/JoaoPedroLeonel01/SoundMenu/blob/main/docs/loja/politica-de-privacidade.md
 - Suporte: https://github.com/JoaoPedroLeonel01/SoundMenu/blob/main/docs/loja/suporte.md
 

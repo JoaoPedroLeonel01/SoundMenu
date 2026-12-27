@@ -84,11 +84,15 @@ Não testado: conferir de ouvido o volume resultante, trocar para outro disposit
 - [x] **Remover `responsibility_get_pid_responsible_for_pid`.** O dono vem do caminho do executável, do bundle ID ou, no WebKit, do nome público do processo ("Safari Graphics and Media"). Acertou 10 de 10 no teste. Esse nome não é documentado pela Apple e pode mudar.
 
 ### Preparação para o envio
-- [ ] Conta paga no Apple Developer Program
-- [x] Bundle ID definitivo: `br.com.SoundMenu` (falta registrar na conta Apple; não pode mudar depois da publicação)
-- [ ] Confirmar que o nome "SoundMenu" está disponível
+- [x] Conta paga no Apple Developer Program
+- [x] Bundle ID definitivo: `br.com.SoundMenu` (registrado na conta Apple; não pode mudar depois da publicação)
+- [x] Nome "SoundMenu" reservado no App Store Connect (app 6852622082, só macOS)
+- [x] Preço de US$ 0,99, 174 países ou regiões (sem a China continental), classificação 4+ e "dados não coletados"
+- [ ] Assinar o Acordo de apps pagos e informar banco e impostos
+- [ ] Declarar a situação de comerciante na União Europeia
+- [ ] Contato para a revisão (nome, telefone e e-mail)
 - [x] Categoria (Utilitários), copyright e declaração de criptografia
-- [ ] Política de privacidade: escrita em `docs/loja/`; falta publicar na `main` e preencher o App Store Connect
+- [ ] Política de privacidade: publicada; o link usa a branch `teste/app-sandbox` e deve passar para `main` depois do merge
 - [x] Descrição, capturas de tela e página de suporte, em `docs/loja/`
 - [x] Nota ao revisor, em `docs/loja/ficha-da-loja.md`
 - [ ] Avaliar reduzir o macOS mínimo de 27.0 para 15, para alcançar mais gente (requer teste)
