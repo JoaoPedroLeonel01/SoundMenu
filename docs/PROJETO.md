@@ -80,8 +80,8 @@ Não testado: conferir de ouvido o volume resultante, trocar para outro disposit
 
 ### Bloqueios no código
 - [x] **Ativar o App Sandbox**, exigido pela loja [3]. Feito na branch `teste/app-sandbox`, ainda sem commit.
-- [ ] **Remover o framework privado TCC** (`AudioPermission`). A loja só aceita APIs públicas [3]. Alternativa: deixar o sistema pedir a permissão no primeiro tap e inferir a recusa quando um app toca, mas a captura vem zerada.
-- [ ] **Remover `responsibility_get_pid_responsible_for_pid`** (`AudioProcess`), que não está nos headers públicos do SDK. O fallback por bundle ID cobre casos como o Chrome, mas não `com.apple.WebKit.GPU`, que toca o áudio do Safari e de outros apps com WebKit. Esse precisa de outra solução.
+- [x] **Remover o framework privado TCC.** O app toca um sinal mínimo, já silenciado, e tenta capturá-lo: se volta, há permissão; se vem silêncio, não há. Falta testar o pedido inicial e a recusa com uma pessoa respondendo.
+- [x] **Remover `responsibility_get_pid_responsible_for_pid`.** O dono vem do caminho do executável, do bundle ID ou, no WebKit, do nome público do processo ("Safari Graphics and Media"). Acertou 10 de 10 no teste. Esse nome não é documentado pela Apple e pode mudar.
 
 ### Preparação para o envio
 - [ ] Conta paga no Apple Developer Program
@@ -108,7 +108,7 @@ Pranchas na página "SoundMenu" do arquivo do Figma. Situação:
 ## Próximos passos
 
 1. ~~Provar a viabilidade do sandbox.~~ Feito.
-2. **Substituir as APIs privadas.** Adiado por decisão de 24/12/2026: ficam no código até haver uma solução pública, mas precisam sair antes do envio à loja.
+2. ~~Substituir as APIs privadas.~~ Feito.
 3. **Resolver o app mudo** e remover o diagnóstico temporário.
 4. ~~Tratar permissão e erros na interface.~~ Feito e testado em uso real.
 5. ~~Aplicar o design do Figma ao menu.~~ Feito e testado em uso real.

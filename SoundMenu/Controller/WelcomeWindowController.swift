@@ -8,9 +8,13 @@
 import AppKit
 
 final class WelcomeWindowController: NSWindowController {
-    init(onContinue: @escaping () -> Void) {
+    /// A pessoa leu a explicação: hora de mostrar o pedido do sistema.
+    var onContinue: (() -> Void)?
+    /// A pessoa diz que já respondeu ao pedido.
+    var onAnswered: (() -> Void)?
+
+    init() {
         let view = WelcomeView(appIcon: NSApp.applicationIconImage)
-        view.onContinue = onContinue
 
         let window = NSWindow(contentRect: view.frame, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "SoundMenu"
@@ -20,6 +24,9 @@ final class WelcomeWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
         window.contentView = view
         super.init(window: window)
+
+        view.onContinue = { [weak self] in self?.onContinue?() }
+        view.onAnswered = { [weak self] in self?.onAnswered?() }
     }
 
     @available(*, unavailable)

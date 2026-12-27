@@ -9,6 +9,7 @@ import AppKit
 
 final class WelcomeView: NSView {
     var onContinue: (() -> Void)?
+    var onAnswered: (() -> Void)?
 
     private let button = FilledButton(title: "Continuar", target: nil, action: nil)
 
@@ -70,9 +71,17 @@ final class WelcomeView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Depois de "Continuar" o pedido do sistema aparece, e o botão passa a confirmar a resposta.
     @objc private func continueClicked() {
-        button.isEnabled = false // O pedido do sistema já está na tela.
+        button.title = "Já respondi"
+        button.action = #selector(answeredClicked)
+        button.needsDisplay = true
         onContinue?()
+    }
+
+    @objc private func answeredClicked() {
+        button.isEnabled = false
+        onAnswered?()
     }
 
     private static func row(symbol: String, title: String, text: String) -> NSView {

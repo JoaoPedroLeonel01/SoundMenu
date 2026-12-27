@@ -5,13 +5,8 @@
 //  Um processo que o Core Audio conhece (qualquer processo que já abriu um cliente de áudio).
 //
 
+import AppKit
 import CoreAudio
-import Foundation
-
-// API do libsystem que devolve o processo "responsável" por outro. Helpers como o
-// GPU process do Safari ou os helpers do Chrome tocam áudio em nome do app principal.
-@_silgen_name("responsibility_get_pid_responsible_for_pid")
-nonisolated private func responsibility_get_pid_responsible_for_pid(_ pid: pid_t) -> pid_t
 
 nonisolated struct AudioProcess {
     let objectID: AudioObjectID
@@ -19,9 +14,17 @@ nonisolated struct AudioProcess {
     let bundleID: String?
     let isPlaying: Bool
 
-    var responsiblePID: pid_t {
-        let responsible = responsibility_get_pid_responsible_for_pid(pid)
-        return responsible > 0 ? responsible : pid
+    /// Caminho do executável; helpers costumam ficar dentro do pacote do app.
+    var executablePath: String? {
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    /// Nome dado pelo sistema. O áudio de apps que usam WebKit sai de um processo compartilhado do
+    /// macOS, cujo nome começa com o do app (ex.: "Safari Graphics and Media").
+    var displayName: String? {
+        NSRunningApplication(processIdentifier: pid)?.localizedName
     }
 
     static func all() -> [AudioProcess] {

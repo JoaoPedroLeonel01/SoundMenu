@@ -30,6 +30,10 @@ struct VolumeSetting: Codable, Equatable {
 }
 
 final class AppVolumeModel {
+    private enum Permission {
+        case unknown, granted, denied
+    }
+
     private static let settingsKey = "volumeSettings"
 
     /// Avisa o controller quando algo mudou fora da interação do usuário (ex.: trocou o fone).
@@ -42,9 +46,13 @@ final class AppVolumeModel {
     /// Apps cujo tap não pôde ser criado: tocam no volume original até uma nova tentativa dar certo.
     private var failedBundleIDs = Set<String>()
 
-    /// Sem a permissão nenhum tap é criado: ele silenciaria o app e só capturaria silêncio.
-    private(set) var isPermissionDenied = AudioPermission.status == .denied
-    private var permissionTimer: Timer?
+    /// Taps só são criados com a permissão confirmada: sem ela, eles silenciariam o app e só capturariam silêncio.
+    private var permission = Permission.unknown
+    private var isCheckingPermission = false
+    private var lastPermissionCheck = Date.distantPast
+    private var settingsWatchDeadline = Date.distantPast
+
+    var isPermissionDenied: Bool { permission == .denied }
 
 
     init() {
@@ -64,7 +72,6 @@ final class AppVolumeModel {
             onChange?()
         }
         reconcileTaps()
-        updatePermissionTimer()
     }
 
     // MARK: - Apps
@@ -112,8 +119,8 @@ final class AppVolumeModel {
         reconcileTaps()
     }
 
-    /// Recria todos os taps; usado quando a permissão de áudio foi respondida ou mudou.
-    func restartTaps() {
+    /// Recria todos os taps; usado quando a permissão de áudio mudou.
+    private func restartTaps() {
         taps.values.forEach { $0.invalidate() }
         taps.removeAll()
         reconcileTaps()
@@ -121,28 +128,54 @@ final class AppVolumeModel {
 
     // MARK: - Permissão
 
-    /// Relê a permissão. Se mudou (ex.: liberada nos Ajustes), recria os taps e avisa o controller.
-    func refreshPermission() {
-        let isDenied = AudioPermission.status == .denied
-        guard isDenied != isPermissionDenied else { return }
+    /// Testa a permissão. Na primeira vez, isso faz o macOS mostrar o pedido.
+    func checkPermission(completion: @escaping (_ isGranted: Bool) -> Void = { _ in }) {
+        guard !isCheckingPermission else {
+            completion(permission == .granted)
+            return
+        }
+        isCheckingPermission = true
 
-        isPermissionDenied = isDenied
-        restartTaps()
-        updatePermissionTimer()
-        onChange?()
+        AudioPermission.check { [weak self] result in
+            guard let self else { return }
+            isCheckingPermission = false
+            lastPermissionCheck = Date()
+
+            let previous = permission
+            switch result {
+            case .granted: permission = .granted
+            case .denied: permission = .denied
+            case .inconclusive: break
+            }
+            if permission != previous {
+                restartTaps()
+                onChange?()
+            }
+            completion(permission == .granted)
+        }
     }
 
-    /// O macOS não avisa quando a permissão muda, então conferimos de tempos em tempos só enquanto ela falta.
-    private func updatePermissionTimer() {
-        permissionTimer?.invalidate()
-        permissionTimer = nil
-        guard isPermissionDenied else { return }
+    /// Chamado ao abrir o menu. Com a permissão em dia, testa no máximo a cada 30 s, para perceber se foi retirada.
+    func refreshPermission() {
+        guard permission != .granted || Date().timeIntervalSince(lastPermissionCheck) > 30 else { return }
+        checkPermission()
+    }
 
-        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshPermission() }
+    /// O macOS não avisa quando a permissão muda, então testamos de novo por 2 minutos depois de abrir os Ajustes.
+    func watchPermissionAfterOpeningSettings() {
+        let isAlreadyWatching = Date() < settingsWatchDeadline
+        settingsWatchDeadline = Date(timeIntervalSinceNow: 120)
+        if !isAlreadyWatching { watchPermission() }
+    }
+
+    private func watchPermission() {
+        checkPermission { [weak self] isGranted in
+            guard let self, !isGranted, Date() < settingsWatchDeadline else {
+                self?.settingsWatchDeadline = .distantPast
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.watchPermission() }
         }
-        RunLoop.main.add(timer, forMode: .common) // .common: também roda com o menu aberto.
-        permissionTimer = timer
     }
 
     private func update(_ bundleID: String, _ change: (inout VolumeSetting) -> Void) {
@@ -191,7 +224,7 @@ final class AppVolumeModel {
             let setting = setting(for: bundleID)
             let objectIDs = (processes[app.processIdentifier] ?? []).map(\.objectID).sorted()
 
-            guard !isPermissionDenied, !setting.isDefault, !objectIDs.isEmpty, !outputDeviceUID.isEmpty else {
+            guard permission == .granted, !setting.isDefault, !objectIDs.isEmpty, !outputDeviceUID.isEmpty else {
                 failedBundleIDs.remove(bundleID)
                 taps.removeValue(forKey: bundleID)?.invalidate()
                 continue
@@ -232,16 +265,36 @@ final class AppVolumeModel {
         return result
     }
 
+    /// Descobre o app dono de um processo de áudio, da pista mais segura para a menos segura.
     private func owner(of process: AudioProcess, apps: [NSRunningApplication], appPIDs: Set<pid_t>) -> pid_t? {
         if appPIDs.contains(process.pid) { return process.pid }
-        if appPIDs.contains(process.responsiblePID) { return process.responsiblePID }
 
-        // Fallback: helpers com bundle ID derivado do app (ex.: com.google.Chrome.helper).
+        // Helper dentro do pacote do app (ex.: Chrome e apps Electron).
+        if let path = process.executablePath,
+           let app = apps.first(where: { app in app.bundleURL.map { path.hasPrefix($0.path + "/") } ?? false }) {
+            return app.processIdentifier
+        }
+
         guard let bundleID = process.bundleID else { return nil }
+        if bundleID.hasPrefix("com.apple.WebKit.") {
+            return webKitOwner(of: process, apps: apps)
+        }
+
+        // Helper fora do pacote, com bundle ID derivado do app (ex.: com.exemplo.app.helper).
         return apps.first { app in
             guard let appBundleID = app.bundleIdentifier else { return false }
             return bundleID.hasPrefix(appBundleID + ".")
         }?.processIdentifier
+    }
+
+    private func webKitOwner(of process: AudioProcess, apps: [NSRunningApplication]) -> pid_t? {
+        guard let name = process.displayName else { return nil }
+        // O nome mais longo ganha: "Safari Technology Preview" também começa com "Safari".
+        return apps
+            .compactMap { app in app.localizedName.map { (app, $0) } }
+            .filter { name.hasPrefix($0.1 + " ") }
+            .max { $0.1.count < $1.1.count }?
+            .0.processIdentifier
     }
 
     private func regularApps() -> [NSRunningApplication] {

@@ -25,36 +25,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = AppVolumeModel()
         statusMenuController = StatusMenuController(model: model)
-        guard AudioPermission.status == .unknown else { return }
 
-        // Pede a permissão logo ao abrir, em vez de esperar o primeiro ajuste de volume.
-        // Na primeira vez, explica antes para que ela serve.
+        // Na primeira vez, explica a permissão antes de o macOS pedi-la.
         if UserDefaults.standard.bool(forKey: Self.hasSeenWelcomeKey) {
-            requestPermission(for: model)
+            model.checkPermission()
         } else {
             showWelcome(for: model)
         }
     }
 
     private func showWelcome(for model: AppVolumeModel) {
-        let controller = WelcomeWindowController { [weak self] in
+        let controller = WelcomeWindowController()
+        controller.onContinue = { [weak self] in
             UserDefaults.standard.set(true, forKey: Self.hasSeenWelcomeKey)
-            self?.requestPermission(for: model) {
-                self?.welcomeWindowController?.close()
-                self?.welcomeWindowController = nil
-                // Abre o menu para mostrar onde o app fica (ou o aviso, se a permissão foi negada).
-                self?.statusMenuController?.openMenu()
-            }
+            self?.waitForPermission(model)
+        }
+        controller.onAnswered = { [weak self] in
+            // Testa mais uma vez para o menu já abrir no estado certo.
+            model.checkPermission { _ in self?.finishWelcome() }
         }
         welcomeWindowController = controller
         controller.show()
     }
 
-    private func requestPermission(for model: AppVolumeModel, completion: @escaping @MainActor () -> Void = {}) {
-        AudioPermission.request { granted in
-            if granted { model.restartTaps() }
-            model.refreshPermission()
-            completion()
+    /// Não há aviso público da resposta, então testa até a permissão chegar ou a pessoa dizer que já respondeu.
+    private func waitForPermission(_ model: AppVolumeModel) {
+        model.checkPermission { [weak self] isGranted in
+            guard let self, welcomeWindowController != nil else { return }
+            if isGranted {
+                finishWelcome()
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.waitForPermission(model) }
+            }
         }
+    }
+
+    private func finishWelcome() {
+        guard let controller = welcomeWindowController else { return }
+        controller.close()
+        welcomeWindowController = nil
+        // Abre o menu para mostrar onde o app fica (ou o aviso, se a permissão foi negada).
+        statusMenuController?.openMenu()
     }
 }

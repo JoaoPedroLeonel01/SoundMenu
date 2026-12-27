@@ -141,6 +141,7 @@ final class StatusMenuController: NSObject {
     private func openPrivacySettings() {
         menu.cancelTracking()
         NSWorkspace.shared.open(Self.privacySettingsURL)
+        model.watchPermissionAfterOpeningSettings()
     }
 }
 
